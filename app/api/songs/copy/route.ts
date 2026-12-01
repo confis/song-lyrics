@@ -11,6 +11,7 @@ type SongRow = {
   source_url: string | null;
   lyrics: string;
   chorus: string | null;
+  bpm: number | null;
   position: number;
   created_at: number;
   performance_id: string | null;
@@ -53,8 +54,8 @@ export async function POST(req: Request) {
     Number((maxRes.rows[0] as unknown as { maxPos: number }).maxPos) + 1;
 
   await db.execute({
-    sql: `INSERT INTO songs (id, title, artist, source_url, lyrics, chorus, position, created_at, performance_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO songs (id, title, artist, source_url, lyrics, chorus, bpm, position, created_at, performance_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id,
       s.title,
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
       s.source_url,
       s.lyrics,
       s.chorus,
+      s.bpm,
       nextPos,
       now,
       performanceId,

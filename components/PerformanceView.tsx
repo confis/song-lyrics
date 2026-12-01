@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DndContext,
   closestCenter,
@@ -27,6 +27,7 @@ type Song = {
   source_url: string | null;
   lyrics: string;
   chorus: string | null;
+  bpm: number | null;
   position: number;
 };
 
@@ -35,6 +36,7 @@ type EditFields = {
   artist: string;
   chorus: string;
   lyrics: string;
+  bpm: string;
 };
 
 type SearchResult = {
@@ -79,6 +81,7 @@ export default function PerformanceView({
     artist: "",
     chorus: "",
     lyrics: "",
+    bpm: "",
   });
 
   const sensors = useSensors(
@@ -233,6 +236,7 @@ export default function PerformanceView({
             artist: manual.artist,
             chorus: manual.chorus,
             lyrics: manual.lyrics,
+            bpm: manual.bpm,
           },
         }),
       });
@@ -241,7 +245,7 @@ export default function PerformanceView({
         setError(data.error || "שגיאה בהוספת השיר");
       } else {
         setSongs((prev) => [...prev, data.song]);
-        setManual({ title: "", artist: "", chorus: "", lyrics: "" });
+        setManual({ title: "", artist: "", chorus: "", lyrics: "", bpm: "" });
         setManualOpen(false);
       }
     } catch {
@@ -254,6 +258,30 @@ export default function PerformanceView({
   async function removeSong(id: string) {
     setSongs((prev) => prev.filter((s) => s.id !== id));
     await fetch(`/api/songs/${id}`, { method: "DELETE" });
+  }
+
+  // A BPM set/detected inside performance mode is remembered on the song, so
+  // next time it opens at the right tempo. Debounced to avoid a write per tick.
+  const bpmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function persistBpm(target: Song, bpm: number) {
+    setSongs((prev) =>
+      prev.map((s) => (s.id === target.id ? { ...s, bpm } : s))
+    );
+    setPerformSong((cur) => (cur && cur.id === target.id ? { ...cur, bpm } : cur));
+    if (bpmTimer.current) clearTimeout(bpmTimer.current);
+    bpmTimer.current = setTimeout(() => {
+      fetch(`/api/songs/${target.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: target.title,
+          artist: target.artist || "",
+          chorus: target.chorus || "",
+          lyrics: target.lyrics,
+          bpm,
+        }),
+      }).catch(() => {});
+    }, 600);
   }
 
   async function saveSong(
@@ -412,6 +440,18 @@ export default function PerformanceView({
             />
           </label>
           <label>
+            <span>קצב BPM (לא חובה)</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={30}
+              max={300}
+              value={manual.bpm}
+              onChange={(e) => setManual({ ...manual, bpm: e.target.value })}
+              placeholder="לדוגמה 120"
+            />
+          </label>
+          <label>
             <span>פזמון (לא חובה)</span>
             <textarea
               rows={4}
@@ -526,7 +566,11 @@ export default function PerformanceView({
       )}
 
       {performSong && (
-        <Teleprompter song={performSong} onClose={() => setPerformSong(null)} />
+        <Teleprompter
+          song={performSong}
+          onClose={() => setPerformSong(null)}
+          onBpmChange={(bpm) => persistBpm(performSong, bpm)}
+        />
       )}
     </>
   );
@@ -567,6 +611,7 @@ function SortableCard({
     artist: song.artist || "",
     chorus: song.chorus || "",
     lyrics: song.lyrics,
+    bpm: song.bpm ? String(song.bpm) : "",
   });
 
   useEffect(() => {
@@ -587,6 +632,7 @@ function SortableCard({
       artist: song.artist || "",
       chorus: song.chorus || "",
       lyrics: song.lyrics,
+      bpm: song.bpm ? String(song.bpm) : "",
     });
     setEditErr(null);
     setEditing(true);
@@ -700,6 +746,20 @@ function SortableCard({
                   onChange={(e) =>
                     setFields({ ...fields, artist: e.target.value })
                   }
+                />
+              </label>
+              <label>
+                <span>קצב BPM</span>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={30}
+                  max={300}
+                  value={fields.bpm}
+                  onChange={(e) =>
+                    setFields({ ...fields, bpm: e.target.value })
+                  }
+                  placeholder="לדוגמה 120"
                 />
               </label>
               <label>

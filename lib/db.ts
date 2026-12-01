@@ -60,6 +60,15 @@ async function init(): Promise<void> {
     await client.execute("ALTER TABLE songs ADD COLUMN performance_id TEXT");
   }
 
+  // Add songs.bpm (original-song tempo, beats per minute) for tempo-synced
+  // scrolling. Nullable — unknown until the user sets or detects it.
+  const hasBpm = (cols.rows as unknown as Array<{ name: string }>).some(
+    (r) => r.name === "bpm"
+  );
+  if (!hasBpm) {
+    await client.execute("ALTER TABLE songs ADD COLUMN bpm INTEGER");
+  }
+
   // Migrate any songs not yet attached to a performance into a default one,
   // so existing data is preserved when upgrading.
   const orphan = await client.execute(

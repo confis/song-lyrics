@@ -593,6 +593,53 @@ button:disabled {
   flex: 0 0 auto;
 }
 
+.tp-moderow {
+  display: flex;
+  gap: 8px;
+}
+.tp-mode {
+  flex: 1;
+  background: var(--panel-2);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.tp-mode.on {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+}
+
+.tp-bpmnote {
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 16px;
+}
+
+.tp-listen {
+  background: #2a1414;
+  border-color: #5a2a2a !important;
+}
+.tp-listen.live {
+  background: #b91c1c;
+  color: #fff;
+  border-color: #b91c1c !important;
+  animation: tp-pulse 1s ease-in-out infinite;
+}
+@keyframes tp-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
 .tp-speedrow {
   display: flex;
   align-items: center;

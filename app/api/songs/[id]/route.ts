@@ -27,6 +27,7 @@ export async function PATCH(
     artist?: string;
     lyrics?: string;
     chorus?: string;
+    bpm?: number | string | null;
   };
   try {
     body = await req.json();
@@ -45,10 +46,16 @@ export async function PATCH(
 
   const artist = (body.artist ?? "").trim();
   const chorus = (body.chorus ?? "").trim();
+  // BPM: clamp to a sane range, or null to clear it.
+  const bpmNum = Math.round(Number(body.bpm));
+  const bpm =
+    Number.isFinite(bpmNum) && bpmNum > 0
+      ? Math.min(300, Math.max(30, bpmNum))
+      : null;
 
   const res = await db.execute({
-    sql: "UPDATE songs SET title = ?, artist = ?, lyrics = ?, chorus = ? WHERE id = ?",
-    args: [title, artist, lyrics, chorus, id],
+    sql: "UPDATE songs SET title = ?, artist = ?, lyrics = ?, chorus = ?, bpm = ? WHERE id = ?",
+    args: [title, artist, lyrics, chorus, bpm, id],
   });
 
   if (res.rowsAffected === 0) {

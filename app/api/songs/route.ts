@@ -12,9 +12,17 @@ type SongRow = {
   source_url: string | null;
   lyrics: string;
   chorus: string | null;
+  bpm: number | null;
   position: number;
   created_at: number;
   performance_id: string | null;
+}
+
+// Clamp a user-supplied BPM to a sane musical range, or null if absent/invalid.
+function normalizeBpm(v: unknown): number | null {
+  const n = Math.round(Number(v));
+  if (!Number.isFinite(n) || n <= 0) return null;
+  return Math.min(300, Math.max(30, n));
 };
 
 // GET /api/songs?performance=<id> — songs in one performance, in order.
@@ -46,6 +54,7 @@ export async function POST(req: Request) {
       artist?: string;
       lyrics?: string;
       chorus?: string;
+      bpm?: number | string | null;
     };
   };
   try {
@@ -65,6 +74,7 @@ export async function POST(req: Request) {
   let lyrics: string;
   let chorus: string;
   let sourceUrl: string | null = null;
+  let bpm: number | null = null;
 
   if (body.manual) {
     title = (body.manual.title || "").trim();
@@ -80,6 +90,7 @@ export async function POST(req: Request) {
     }
     artist = (body.manual.artist || "").trim();
     chorus = (body.manual.chorus || "").trim();
+    bpm = normalizeBpm(body.manual.bpm);
   } else {
     const url = (body.url || "").trim();
     if (!url || !/^https?:\/\//i.test(url)) {
@@ -112,8 +123,8 @@ export async function POST(req: Request) {
   const nextPos = Number((maxRes.rows[0] as unknown as { maxPos: number }).maxPos) + 1;
 
   await db.execute({
-    sql: `INSERT INTO songs (id, title, artist, source_url, lyrics, chorus, position, created_at, performance_id)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO songs (id, title, artist, source_url, lyrics, chorus, bpm, position, created_at, performance_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id,
       title,
@@ -121,6 +132,7 @@ export async function POST(req: Request) {
       sourceUrl,
       lyrics,
       chorus,
+      bpm,
       nextPos,
       now,
       performanceId,
