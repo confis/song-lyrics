@@ -31,11 +31,23 @@ export async function GET(req: Request) {
   return NextResponse.json({ songs: result.rows as unknown as SongRow[] });
 }
 
-// POST { url, performanceId } — fetch + extract a song into a performance.
+// POST — add a song into a performance. Two modes:
+//   { url, performanceId }                       → fetch + extract from a link
+//   { manual: {title, artist, lyrics, chorus},
+//     performanceId }                             → save typed-in lyrics directly
 export async function POST(req: Request) {
   await ready();
 
-  let body: { url?: string; performanceId?: string };
+  let body: {
+    url?: string;
+    performanceId?: string;
+    manual?: {
+      title?: string;
+      artist?: string;
+      lyrics?: string;
+      chorus?: string;
+    };
+  };
   try {
     body = await req.json();
   } catch {
@@ -47,21 +59,47 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "חסר מזהה הופעה" }, { status: 400 });
   }
 
-  const url = (body.url || "").trim();
-  if (!url || !/^https?:\/\//i.test(url)) {
-    return NextResponse.json(
-      { error: "נא להזין כתובת URL תקינה (שמתחילה ב-http)" },
-      { status: 400 }
-    );
-  }
+  // Resolve the song to insert, either from a manual entry or by extraction.
+  let title: string;
+  let artist: string;
+  let lyrics: string;
+  let chorus: string;
+  let sourceUrl: string | null = null;
 
-  let song;
-  try {
-    song = await extractSongFromUrl(url);
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "שגיאה בחילוץ מילות השיר";
-    return NextResponse.json({ error: message }, { status: 422 });
+  if (body.manual) {
+    title = (body.manual.title || "").trim();
+    lyrics = (body.manual.lyrics || "").trim();
+    if (!title) {
+      return NextResponse.json({ error: "נא להזין שם לשיר" }, { status: 400 });
+    }
+    if (!lyrics) {
+      return NextResponse.json(
+        { error: "נא להזין את מילות השיר" },
+        { status: 400 }
+      );
+    }
+    artist = (body.manual.artist || "").trim();
+    chorus = (body.manual.chorus || "").trim();
+  } else {
+    const url = (body.url || "").trim();
+    if (!url || !/^https?:\/\//i.test(url)) {
+      return NextResponse.json(
+        { error: "נא להזין כתובת URL תקינה (שמתחילה ב-http)" },
+        { status: 400 }
+      );
+    }
+    try {
+      const song = await extractSongFromUrl(url);
+      title = song.title;
+      artist = song.artist;
+      lyrics = song.lyrics;
+      chorus = song.chorus;
+      sourceUrl = url;
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "שגיאה בחילוץ מילות השיר";
+      return NextResponse.json({ error: message }, { status: 422 });
+    }
   }
 
   const id = crypto.randomUUID();
@@ -78,11 +116,11 @@ export async function POST(req: Request) {
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id,
-      song.title,
-      song.artist,
-      url,
-      song.lyrics,
-      song.chorus,
+      title,
+      artist,
+      sourceUrl,
+      lyrics,
+      chorus,
       nextPos,
       now,
       performanceId,

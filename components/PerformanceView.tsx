@@ -72,6 +72,14 @@ export default function PerformanceView({
   const [libLoading, setLibLoading] = useState(false);
   const [libFilter, setLibFilter] = useState("");
   const [copyingId, setCopyingId] = useState<string | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualSaving, setManualSaving] = useState(false);
+  const [manual, setManual] = useState<EditFields>({
+    title: "",
+    artist: "",
+    chorus: "",
+    lyrics: "",
+  });
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -200,6 +208,49 @@ export default function PerformanceView({
     }
   }
 
+  // Save a typed-in song (no link, no extraction) into this performance.
+  async function addManual(e: React.FormEvent) {
+    e.preventDefault();
+    if (manualSaving) return;
+    if (!manual.title.trim()) {
+      setError("נא להזין שם לשיר");
+      return;
+    }
+    if (!manual.lyrics.trim()) {
+      setError("נא להזין את מילות השיר");
+      return;
+    }
+    setManualSaving(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/songs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          performanceId: performance.id,
+          manual: {
+            title: manual.title,
+            artist: manual.artist,
+            chorus: manual.chorus,
+            lyrics: manual.lyrics,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "שגיאה בהוספת השיר");
+      } else {
+        setSongs((prev) => [...prev, data.song]);
+        setManual({ title: "", artist: "", chorus: "", lyrics: "" });
+        setManualOpen(false);
+      }
+    } catch {
+      setError("שגיאת רשת — נסו שוב");
+    } finally {
+      setManualSaving(false);
+    }
+  }
+
   async function removeSong(id: string) {
     setSongs((prev) => prev.filter((s) => s.id !== id));
     await fetch(`/api/songs/${id}`, { method: "DELETE" });
@@ -323,9 +374,84 @@ export default function PerformanceView({
           "הקלידו שם שיר וקבלו הצעות, או הדביקו לינק ישיר (Shironet/Genius)."}
       </div>
 
-      <button className="lib-toggle" onClick={toggleLibrary}>
-        {libOpen ? "✕ סגור" : "➕ הוסף שיר שכבר יש לי"}
-      </button>
+      <div className="add-row">
+        <button className="lib-toggle" onClick={toggleLibrary}>
+          {libOpen ? "✕ סגור" : "➕ הוסף שיר שכבר יש לי"}
+        </button>
+        <button
+          className="lib-toggle"
+          onClick={() => {
+            setError(null);
+            setManualOpen((v) => !v);
+          }}
+        >
+          {manualOpen ? "✕ סגור" : "✍️ הזן שיר ידנית"}
+        </button>
+      </div>
+
+      {manualOpen && (
+        <form className="manual-panel edit-form" onSubmit={addManual}>
+          <label>
+            <span>שם השיר</span>
+            <input
+              type="text"
+              dir="auto"
+              value={manual.title}
+              onChange={(e) => setManual({ ...manual, title: e.target.value })}
+              placeholder="שם השיר"
+            />
+          </label>
+          <label>
+            <span>אמן (לא חובה)</span>
+            <input
+              type="text"
+              dir="auto"
+              value={manual.artist}
+              onChange={(e) => setManual({ ...manual, artist: e.target.value })}
+              placeholder="שם האמן"
+            />
+          </label>
+          <label>
+            <span>פזמון (לא חובה)</span>
+            <textarea
+              rows={4}
+              dir="auto"
+              value={manual.chorus}
+              onChange={(e) => setManual({ ...manual, chorus: e.target.value })}
+              placeholder="הפזמון החוזר…"
+            />
+          </label>
+          <label>
+            <span>מילים</span>
+            <textarea
+              rows={10}
+              dir="auto"
+              value={manual.lyrics}
+              onChange={(e) => setManual({ ...manual, lyrics: e.target.value })}
+              placeholder="הדביקו או הקלידו את מילות השיר…"
+            />
+          </label>
+          <div className="edit-actions">
+            <button className="btn-add" type="submit" disabled={manualSaving}>
+              {manualSaving ? (
+                <>
+                  שומר<span className="spinner" />
+                </>
+              ) : (
+                "הוסף שיר"
+              )}
+            </button>
+            <button
+              className="icon-btn"
+              type="button"
+              onClick={() => setManualOpen(false)}
+              disabled={manualSaving}
+            >
+              ביטול
+            </button>
+          </div>
+        </form>
+      )}
       {libOpen && (
         <div className="lib-panel">
           <input
