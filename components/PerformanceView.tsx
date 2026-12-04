@@ -231,9 +231,11 @@ export default function PerformanceView({
       const data = await res.json();
       if (data.bpm) {
         setManual((m) => ({ ...m, bpm: String(data.bpm) }));
-        setManualBpmNote(`נמצא: ${data.bpm} BPM`);
-      } else if (data.reason === "no_api_key") {
-        setManualBpmNote("חיפוש BPM לא מוגדר עדיין");
+        setManualBpmNote(
+          `נמצא: ${data.bpm} BPM${data.source === "ai" ? " (הערכה)" : ""}`
+        );
+      } else if (data.reason === "unavailable") {
+        setManualBpmNote("חיפוש BPM לא זמין כרגע");
       } else {
         setManualBpmNote("לא נמצא BPM — אפשר להזין ידנית");
       }
@@ -709,9 +711,11 @@ function SortableCard({
       const data = await res.json();
       if (data.bpm) {
         setFields((f) => ({ ...f, bpm: String(data.bpm) }));
-        setBpmNote(`נמצא: ${data.bpm} BPM`);
-      } else if (data.reason === "no_api_key") {
-        setBpmNote("חיפוש BPM לא מוגדר עדיין");
+        setBpmNote(
+          `נמצא: ${data.bpm} BPM${data.source === "ai" ? " (הערכה)" : ""}`
+        );
+      } else if (data.reason === "unavailable") {
+        setBpmNote("חיפוש BPM לא זמין כרגע");
       } else {
         setBpmNote("לא נמצא — אפשר ידנית");
       }

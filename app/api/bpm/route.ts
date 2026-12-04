@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { lookupSongBpm } from "@/lib/bpm-lookup";
+import { lookupBpm } from "@/lib/bpm-lookup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// GET /api/bpm?title=...&artist=... — look up the original song's tempo (BPM).
-// Returns { bpm: number } on success, or { bpm: null, reason } otherwise.
+// GET /api/bpm?title=...&artist=... — find the original song's tempo (BPM).
+// Tries GetSongBPM (exact) first, then an AI estimate. Returns
+// { bpm, source } where source is "getsongbpm" | "ai" | "none".
 export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const title = (sp.get("title") || "").trim();
@@ -13,15 +14,19 @@ export async function GET(req: Request) {
 
   if (!title) {
     return NextResponse.json(
-      { bpm: null, reason: "missing_title" },
+      { bpm: null, source: "none", reason: "missing_title" },
       { status: 400 }
     );
   }
 
-  if (!process.env.GETSONGBPM_API_KEY) {
-    return NextResponse.json({ bpm: null, reason: "no_api_key" });
+  const hasAnySource =
+    Boolean(process.env.GETSONGBPM_API_KEY) ||
+    Boolean(process.env.OPENROUTER_API_KEY) ||
+    Boolean(process.env.OPENAI_API_KEY);
+  if (!hasAnySource) {
+    return NextResponse.json({ bpm: null, source: "none", reason: "unavailable" });
   }
 
-  const bpm = await lookupSongBpm(title, artist);
-  return NextResponse.json({ bpm, reason: bpm ? "ok" : "not_found" });
+  const { bpm, source } = await lookupBpm(title, artist);
+  return NextResponse.json({ bpm, source });
 }

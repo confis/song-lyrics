@@ -24,7 +24,7 @@ type LLMConfig = {
   hasOverride: boolean;
 };
 
-function getLLMConfig(): LLMConfig | null {
+export function getLLMConfig(): LLMConfig | null {
   const orKey = process.env.OPENROUTER_API_KEY;
   if (orKey) {
     const override = process.env.OPENROUTER_MODEL;
@@ -53,7 +53,7 @@ function getLLMConfig(): LLMConfig | null {
 
 // Ask OpenRouter which models are currently free, so we never hard-code slugs
 // that quietly become paid. Returns ranked free text-model ids (best first).
-async function discoverFreeModels(apiKey: string): Promise<string[]> {
+export async function discoverFreeModels(apiKey: string): Promise<string[]> {
   try {
     const res = await fetch("https://openrouter.ai/api/v1/models", {
       headers: { Authorization: `Bearer ${apiKey}` },

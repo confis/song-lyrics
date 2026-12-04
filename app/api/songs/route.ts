@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import db, { ready } from "@/lib/db";
 import { extractSongFromUrl } from "@/lib/extract";
-import { lookupSongBpm } from "@/lib/bpm-lookup";
+import { lookupBpm } from "@/lib/bpm-lookup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -118,7 +118,7 @@ export async function POST(req: Request) {
   // so a song opens in performance mode already at the right BPM. Best-effort:
   // a miss (no key, not found, network error) just leaves bpm null.
   if (bpm === null) {
-    bpm = await lookupSongBpm(title, artist);
+    bpm = (await lookupBpm(title, artist)).bpm;
   }
 
   const id = crypto.randomUUID();
