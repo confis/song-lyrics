@@ -33,6 +33,17 @@ export default function RootLayout({
       <body>
         <Pwa />
         {children}
+        <footer className="site-credit">
+          נתוני קצב (BPM) מתוך{" "}
+          <a
+            href="https://getsongbpm.com"
+            target="_blank"
+            rel="noreferrer"
+            dir="ltr"
+          >
+            GetSongBPM
+          </a>
+        </footer>
       </body>
     </html>
   );

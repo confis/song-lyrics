@@ -76,6 +76,8 @@ export default function PerformanceView({
   const [copyingId, setCopyingId] = useState<string | null>(null);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualSaving, setManualSaving] = useState(false);
+  const [manualBpmFinding, setManualBpmFinding] = useState(false);
+  const [manualBpmNote, setManualBpmNote] = useState<string | null>(null);
   const [manual, setManual] = useState<EditFields>({
     title: "",
     artist: "",
@@ -208,6 +210,37 @@ export default function PerformanceView({
       setError("שגיאת רשת — נסו שוב");
     } finally {
       setCopyingId(null);
+    }
+  }
+
+  // Look up the original song's BPM by name for the manual-entry form.
+  async function findManualBpm() {
+    const t = manual.title.trim();
+    if (!t) {
+      setManualBpmNote("הזינו קודם שם שיר");
+      return;
+    }
+    setManualBpmFinding(true);
+    setManualBpmNote(null);
+    try {
+      const res = await fetch(
+        `/api/bpm?title=${encodeURIComponent(t)}&artist=${encodeURIComponent(
+          manual.artist.trim()
+        )}`
+      );
+      const data = await res.json();
+      if (data.bpm) {
+        setManual((m) => ({ ...m, bpm: String(data.bpm) }));
+        setManualBpmNote(`נמצא: ${data.bpm} BPM`);
+      } else if (data.reason === "no_api_key") {
+        setManualBpmNote("חיפוש BPM לא מוגדר עדיין");
+      } else {
+        setManualBpmNote("לא נמצא BPM — אפשר להזין ידנית");
+      }
+    } catch {
+      setManualBpmNote("שגיאה בחיפוש");
+    } finally {
+      setManualBpmFinding(false);
     }
   }
 
@@ -441,15 +474,34 @@ export default function PerformanceView({
           </label>
           <label>
             <span>קצב BPM (לא חובה)</span>
-            <input
-              type="number"
-              inputMode="numeric"
-              min={30}
-              max={300}
-              value={manual.bpm}
-              onChange={(e) => setManual({ ...manual, bpm: e.target.value })}
-              placeholder="לדוגמה 120"
-            />
+            <div className="bpm-row">
+              <input
+                type="number"
+                inputMode="numeric"
+                min={30}
+                max={300}
+                value={manual.bpm}
+                onChange={(e) =>
+                  setManual({ ...manual, bpm: e.target.value })
+                }
+                placeholder="אוטומטי מהשיר המקורי"
+              />
+              <button
+                type="button"
+                className="bpm-find"
+                onClick={findManualBpm}
+                disabled={manualBpmFinding}
+              >
+                {manualBpmFinding ? (
+                  <>
+                    מחפש<span className="spinner" />
+                  </>
+                ) : (
+                  "🔎 מצא"
+                )}
+              </button>
+            </div>
+            {manualBpmNote && <span className="bpm-note">{manualBpmNote}</span>}
           </label>
           <label>
             <span>פזמון (לא חובה)</span>
@@ -606,6 +658,8 @@ function SortableCard({
   const [saving, setSaving] = useState(false);
   const [editErr, setEditErr] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [bpmFinding, setBpmFinding] = useState(false);
+  const [bpmNote, setBpmNote] = useState<string | null>(null);
   const [fields, setFields] = useState<EditFields>({
     title: song.title,
     artist: song.artist || "",
@@ -636,6 +690,36 @@ function SortableCard({
     });
     setEditErr(null);
     setEditing(true);
+  }
+
+  async function findBpm() {
+    const t = fields.title.trim();
+    if (!t) {
+      setBpmNote("צריך שם שיר");
+      return;
+    }
+    setBpmFinding(true);
+    setBpmNote(null);
+    try {
+      const res = await fetch(
+        `/api/bpm?title=${encodeURIComponent(t)}&artist=${encodeURIComponent(
+          fields.artist.trim()
+        )}`
+      );
+      const data = await res.json();
+      if (data.bpm) {
+        setFields((f) => ({ ...f, bpm: String(data.bpm) }));
+        setBpmNote(`נמצא: ${data.bpm} BPM`);
+      } else if (data.reason === "no_api_key") {
+        setBpmNote("חיפוש BPM לא מוגדר עדיין");
+      } else {
+        setBpmNote("לא נמצא — אפשר ידנית");
+      }
+    } catch {
+      setBpmNote("שגיאה בחיפוש");
+    } finally {
+      setBpmFinding(false);
+    }
   }
 
   async function handleSave() {
@@ -750,17 +834,34 @@ function SortableCard({
               </label>
               <label>
                 <span>קצב BPM</span>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={30}
-                  max={300}
-                  value={fields.bpm}
-                  onChange={(e) =>
-                    setFields({ ...fields, bpm: e.target.value })
-                  }
-                  placeholder="לדוגמה 120"
-                />
+                <div className="bpm-row">
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={30}
+                    max={300}
+                    value={fields.bpm}
+                    onChange={(e) =>
+                      setFields({ ...fields, bpm: e.target.value })
+                    }
+                    placeholder="אוטומטי מהשיר המקורי"
+                  />
+                  <button
+                    type="button"
+                    className="bpm-find"
+                    onClick={findBpm}
+                    disabled={bpmFinding}
+                  >
+                    {bpmFinding ? (
+                      <>
+                        מחפש<span className="spinner" />
+                      </>
+                    ) : (
+                      "🔎 מצא"
+                    )}
+                  </button>
+                </div>
+                {bpmNote && <span className="bpm-note">{bpmNote}</span>}
               </label>
               <label>
                 <span>פזמון</span>

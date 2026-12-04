@@ -242,6 +242,48 @@ button:disabled {
   padding: 14px;
 }
 
+.bpm-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.bpm-row input {
+  flex: 1;
+}
+.bpm-find {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  background: var(--panel-2);
+  color: var(--accent);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.bpm-find:disabled {
+  opacity: 0.6;
+}
+.bpm-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.site-credit {
+  max-width: 680px;
+  margin: 28px auto 10px;
+  padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.site-credit a {
+  color: var(--muted);
+  text-decoration: underline;
+}
+
 .lib-panel {
   margin-top: 10px;
   background: var(--panel);
